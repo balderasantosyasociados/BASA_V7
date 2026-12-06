@@ -154,6 +154,221 @@ MODULOS_ENTERPRISE = {
         "precio": 8000, "incluido": False,
         "desc": "Validación cruzada de ventas vs compras declaradas y montos redondos no sustentados."
     },
+                    "nombre": "M6 - Inconsistencias Fiscales, Comprobantes Apócrifos y Cruce 606/607 / CFDI",
+        "precio": 6500, "incluido": False,
+        "desc": "Cruce automatizado de comprobantes fiscales, detección de operaciones simuladas y validación tributaria."
+    },
+    "M8_FORENSE_INDEPENDIENTE": {
+        "codigo": "M8_FORENSE_INDEPENDIENTE",
+        "nombre": "M8 - Auditoría Forense Independiente, Evidencia Digital y Trazabilidad",
+        "precio": 8000, "incluido": True,
+        "desc": "Módulo especializado de inspección forense, extracción web y validación bajo Guía de la Cámara de Cuentas."
+    }
+}
+
+# ==============================================================================
+# INICIALIZACIÓN DE DIRECTORIOS Y BASE DE DATOS DE TRAZABILIDAD (SQLITE)
+# ==============================================================================
+CARPETAS_SISTEMA = ["uploads", "exports", "evidence", "data"]
+for carpeta in CARPETAS_SISTEMA:
+    os.makedirs(carpeta, exist_ok=True)
+
+def init_db():
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS expedientes_custodia (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fecha_registro TEXT NOT NULL,
+            jurisdiccion TEXT NOT NULL,
+            categoria TEXT NOT NULL,
+            nombre_archivo TEXT NOT NULL,
+            hash_sha256 TEXT NOT NULL,
+            tamano_bytes INTEGER NOT NULL,
+            nivel_riesgo TEXT NOT NULL,
+            hallazgos_json TEXT NOT NULL,
+            normativa_aplicada TEXT NOT NULL
+        )
+    ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS configuracion_notificaciones (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            whatsapp_principal TEXT NOT NULL,
+            whatsapp_secundario_usa TEXT,
+            activo INTEGER NOT NULL DEFAULT 1
+        )
+    ''')
+    cursor.execute('''
+        INSERT OR IGNORE INTO configuracion_notificaciones (id, whatsapp_principal, whatsapp_secundario_usa, activo)
+        VALUES (1, '18297717390', '', 1)
+    ''')
+    conn.commit()
+    conn.close()
+
+init_db()
+
+# ==============================================================================
+# MOTOR ANALÍTICO FORENSE (GUÍA CÁMARA DE CUENTAS & PCAOB AS 2401)
+# ==============================================================================
+def analizar_contenido_forense(contenido_bytes, nombre_archivo, jurisdiccion_cod):
+    """
+    Evalúa el contenido aplicando criterios de la Guía de la Cámara de Cuentas,
+    análisis matemático de primer dígito (Benford) y detección de fraccionamiento.
+    """
+    jurisdiccion_info = JURISDICCIONES.get(jurisdiccion_cod, JURISDICCIONES["DO"])
+    umbral = jurisdiccion_info["umbral_compras_menores"]
+    texto = contenido_bytes.decode("utf-8", errors="ignore")
+    
+    # Extraer montos numéricos para análisis pericial
+    montos_encontrados = []
+    for match in re.findall(r'\b\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b|\b\d+(?:\.\d{2})?\b', texto):
+        try:
+            val = float(match.replace(",", ""))
+            if val > 10.0:
+                montos_encontrados.append(val)
+        except ValueError:
+            continue
+
+    hallazgos = []
+    nivel_riesgo = "Bajo"
+
+    # 1. Validación bajo Guía de la Cámara de Cuentas (Integridad y Trazabilidad)
+    if len(contenido_bytes) < 50:
+        nivel_riesgo = "Alto"
+        hallazgos.append({
+            "criterio": "Guía de la Cámara de Cuentas - Suficiencia y Competencia de Evidencia",
+            "condicion": f"El documento '{nombre_archivo}' presenta contenido insuficiente ({len(contenido_bytes)} bytes).",
+            "causa": "Posible truncamiento de archivo o carga de soporte incompleto.",
+            "efecto": "Limitación en la trazabilidad y sustento documental del expediente.",
+            "recomendacion": "Requerir soporte íntegro certificado y validar contra registros originales."
+        })
+
+    # 2. Detección de Fraccionamiento cerca del umbral legal (Ley 340-06 / FAR Part 13)
+    pagos_cercanos_umbral = [m for m in montos_encontrados if (umbral * 0.80) <= m < umbral]
+    if len(pagos_cercanos_umbral) >= 2:
+        nivel_riesgo = "Alto"
+        hallazgos.append({
+            "criterio": f"Guía de la Cámara de Cuentas & {jurisdiccion_info['ley_compras']}",
+            "condicion": f"Se detectaron {len(pagos_cercanos_umbral)} montos estructurados entre el 80% y 99% del umbral ({umbral:,.2f} {jurisdiccion_info['moneda']}).",
+            "causa": "Posible fraccionamiento intencional de compras para evadir procesos competitivos.",
+            "efecto": "Incumplimiento normativo y riesgo de sobrevaluación en adjudicaciones.",
+            "recomendacion": "Consolidar expedientes por proveedor/objeto y verificar expedientes en el portal transaccional."
+        })
+
+    # 3. Análisis Espectral de Benford (1er Dígito - PCAOB AS 2401)
+    if len(montos_encontrados) >= 15:
+        primeros_digitos = [int(str(abs(m)).lstrip("0.")[0]) for m in montos_encontrados if str(abs(m)).lstrip("0.")]
+        conteo = collections.Counter(primeros_digitos)
+        total_d = len(primeros_digitos)
+        esperado_1 = 0.301
+        observado_1 = conteo.get(1, 0) / total_d
+        if abs(observado_1 - esperado_1) > 0.15:
+            if nivel_riesgo != "Alto":
+                nivel_riesgo = "Medio"
+            hallazgos.append({
+                "criterio": f"PCAOB AS 2401 & {jurisdiccion_info['auditoria_estandar']}",
+                "condicion": f"Desviación significativa en distribución de Benford para dígito '1' (Observado: {observado_1:.1%} vs Esperado: 30.1%).",
+                "causa": "Manipulación manual de cifras o patrones repetitivos no naturales.",
+                "efecto": "Indicador de riesgo de fraude financiero o registros ficticios.",
+                "recomendacion": "Ejecutar muestreo sustantivo dirigido sobre los registros con anomalía numérica."
+            })
+
+    if not hallazgos:
+        hallazgos.append({
+            "criterio": "Guía de la Cámara de Cuentas - Control de Calidad",
+            "condicion": "Estructura documental verificada sin alertas matemáticas inmediatas.",
+            "causa": "Cumplimiento estándar en la validación preliminar.",
+            "efecto": "Evidencia apta para incorporación al papel de trabajo.",
+            "recomendacion": "Conservar bajo custodia SHA-256."
+        })
+
+    return nivel_riesgo, hallazgos
+
+def generar_enlace_whatsapp(mensaje_alerta):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT whatsapp_principal, whatsapp_secundario_usa, activo FROM configuracion_notificaciones WHERE id = 1")
+    fila = cursor.fetchone()
+    conn.close()
+    if not fila or not fila[2]:
+        return None
+    numero_destino = fila[0]
+    texto_codificado = re.sub(r'[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ.,:\-\s/()]', '', mensaje_alerta).replace(" ", "%20")
+    return f"https://wa.me{numero_destino}?text={texto_codificado}"
+
+# ==============================================================================
+# RUTAS DE INTERFAZ Y MONITOREO (RENDER.COM HEALTH CHECK)
+# ==============================================================================
+@app.route("/", methods=["GET"])
+def home():
+    if os.path.exists("index.html"):
+        with open("index.html", "r", encoding="utf-8") as f:
+            return render_template_string(f.read())
+    return jsonify({
+        "estado": "Operativo",
+        "sistema": "BASA FORENSIC INTELLIGENCE V10.0",
+        "estandar": "Guía de la Cámara de Cuentas & PCAOB AS 2401",
+        "aviso": "Coloque el archivo index.html en el directorio raíz junto a app.py."
+    }), 200
+
+@app.route("/healthz", methods=["GET"])
+def health_check():
+    return jsonify({
+        "status": "healthy",
+        "service": "BASA_V7_CORE",
+        "timestamp": datetime.datetime.utcnow().isoformat()
+    }), 200
+
+@app.route("/api/jurisdicciones", methods=["GET"])
+def get_jurisdicciones():
+    return jsonify(JURISDICCIONES), 200
+
+@app.route("/api/modulos", methods=["GET"])
+def get_modulos():
+    return jsonify(MODULOS_ENTERPRISE), 200
+
+@app.route("/api/config/whatsapp", methods=["GET", "POST"])
+def config_whatsapp():
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    if request.method == "POST":
+        datos = request.get_json(silent=True) or {}
+        num_rd = datos.get("whatsapp_principal", "18297717390").strip()
+        num_usa = datos.get("whatsapp_secundario_usa", "").strip()
+        activo = 1 if datos.get("activo", True) else 0
+        cursor.execute('''
+            UPDATE configuracion_notificaciones 
+            SET whatsapp_principal = ?, whatsapp_secundario_usa = ?, activo = ?
+            WHERE id = 1
+        ''', (num_rd, num_usa, activo))
+        conn.commit()
+    cursor.execute("SELECT whatsapp_principal, whatsapp_secundario_usa, activo FROM configuracion_notificaciones WHERE id = 1")
+    row = cursor.fetchone()
+    conn.close()
+    return jsonify({
+        "whatsapp_principal": row[0],
+        "whatsapp_secundario_usa": row[1],
+        "activo": bool(row[2])
+    }), 200
+
+# ==============================================================================
+# ENDPOINT DE CARGA MÚLTIPLE, ANÁLISIS FORENSE Y SELLADO SHA-256
+# ==============================================================================
+@app.route("/upload", methods=["POST"])
+def upload_files():
+    if "file" not in request.files:
+        return jsonify({"error": "No se detectó el campo 'file' en la solicitud."}), 400
+
+    archivos = request.files.getlist("file")
+    categoria = request.form.get("tipo_documento", "Evidencia_General")
+    jurisdiccion = request.form.get("jurisdiccion", "DO")
+
+    if not archivos or all(a.filename == "" for a in archivos):
+        return jsonify({"error": "Debe seleccionar al menos un archivo válido."}), 400
+
+    resultados_custodia = []
+    normativa_validacion = f"Guía de la Cámara de Cuentas | {JURISDICCIONES.get(jurisdiccion, JURISDICCIONES['DO'])['auditoria_estandar']}"
+
     "M7_DESVIO_FONDOS": {
         "codigo": "M7_DESVIO_FONDOS",
         "nombre": "M7 - Triangulación a Paraísos Fiscales y Pagos Circulares (BSA / Ley 155-17)",
