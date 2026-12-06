@@ -10,7 +10,7 @@
             --secondary-color: #165ba8;
             --accent-success: #198754;
             --accent-danger: #dc3545;
-            --accent-warning: #ffc107;
+            --accent-warning: #d97706;
             --bg-light: #f0f2f5;
             --text-dark: #212529;
             --text-muted: #6c757d;
@@ -180,34 +180,43 @@
         }
 
         .content-body {
-            padding: 32px;
-            max-width: 1250px;
+            padding: 28px 32px;
+            max-width: 1350px;
             width: 100%;
             margin: 0 auto;
         }
 
-        /* ALERTA ADMIN */
-        .admin-banner {
-            background-color: #fff8e1;
-            border-left: 4px solid var(--accent-warning);
-            color: #664d03;
-            padding: 14px 20px;
-            border-radius: 4px;
+        /* PANEL ADMIN WHATSAPP */
+        .admin-panel-box {
+            background-color: #fffbeb;
+            border: 1px solid #fcd34d;
+            border-left: 5px solid var(--accent-warning);
+            color: #78350f;
+            padding: 18px 22px;
+            border-radius: 6px;
             margin-bottom: 24px;
             display: none;
-            font-size: 13px;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04);
         }
 
-        /* GRID PRINCIPAL */
+        .admin-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 12px;
+            align-items: end;
+            margin-top: 12px;
+        }
+
+        /* GRID SUPERIOR */
         .dashboard-grid {
             display: grid;
             grid-template-columns: 2fr 1fr;
             gap: 24px;
+            margin-bottom: 24px;
         }
 
-        @media (max-width: 900px) {
-            .dashboard-grid {
+        @media (max-width: 950px) {
+            .dashboard-grid, .admin-grid {
                 grid-template-columns: 1fr;
             }
         }
@@ -240,13 +249,19 @@
             color: var(--secondary-color);
             font-size: 11px;
             font-weight: 600;
-            padding: 4px 8px;
+            padding: 4px 10px;
             border-radius: 4px;
         }
 
         /* FORMULARIOS Y DRAG & DROP */
+        .form-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
         .form-group {
-            margin-bottom: 18px;
+            margin-bottom: 16px;
         }
 
         .form-group label {
@@ -262,14 +277,14 @@
             padding: 10px 12px;
             border: 1px solid var(--border-color);
             border-radius: 6px;
-            font-size: 14px;
+            font-size: 13px;
             color: var(--text-dark);
             background-color: #ffffff;
         }
 
         .drag-drop-area {
             border: 2px dashed var(--secondary-color);
-            padding: 32px 20px;
+            padding: 28px 20px;
             text-align: center;
             background-color: #f8fbff;
             border-radius: 8px;
@@ -288,7 +303,7 @@
         }
 
         .file-list-box {
-            margin-top: 12px;
+            margin-top: 10px;
             font-size: 13px;
             color: var(--primary-color);
             font-weight: 500;
@@ -297,8 +312,8 @@
         /* BARRA DE PROGRESO AJAX */
         .progress-wrapper {
             display: none;
-            margin-top: 16px;
-            margin-bottom: 16px;
+            margin-top: 14px;
+            margin-bottom: 14px;
         }
 
         .progress-info {
@@ -327,7 +342,7 @@
 
         .status-alert {
             display: none;
-            padding: 12px 15px;
+            padding: 14px 16px;
             border-radius: 6px;
             font-size: 13px;
             margin-top: 15px;
@@ -357,7 +372,7 @@
             font-weight: 600;
             width: 100%;
             transition: background 0.2s;
-            margin-top: 10px;
+            margin-top: 8px;
         }
 
         .btn-submit:hover:not(:disabled) {
@@ -365,18 +380,3 @@
         }
 
         .btn-submit:disabled {
-            background-color: #9ec5fe;
-            cursor: not-allowed;
-        }
-
-        /* PANEL DERECHO DE ESPECIFICACIONES */
-        .spec-list {
-            list-style: none;
-        }
-
-        .spec-list li {
-            padding: 10px 0;
-            border-bottom: 1px solid var(--border-color);
-            font-size: 13px;
-            display: flex;
-            justify-content: space-between;
