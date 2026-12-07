@@ -1020,6 +1020,28 @@ def home():
                 <div class="grid-modulos">
                     {modulos_cards}
                 </div>
+<div style="background-color:#0f172a; border:1px solid #334155; border-left:4px solid #2cb34a; border-radius:8px; padding:16px; margin-bottom:16px; color:#f8fafc;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <strong style="color:#38bdf8; font-size:16px;">
+      M14 - Suite Fiscal DGII 606/607/608, Facturador e-CF PKCS#12, Padrón RNC/NCF & NIIF
+    </strong>
+    <span style="background-color:#16a34a; color:#ffffff; padding:3px 10px; border-radius:12px; font-size:12px; font-weight:bold;">
+      ACTIVO • EN LÍNEA
+    </span>
+  </div>
+  <p style="color:#cbd5e1; font-size:14px; margin:8px 0 12px 0;">
+    Generación y auditoría automática de Formatos DGII (606, 607, 608), validación masiva de RNC/Cédula y NCF (Series A, B y E), emisión de e-CF con firma digital PKCS#12, conciliación bancaria RD y Estados Financieros NIIF.
+  </p>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a href="https://streamlit.app" 
+       target="_blank" 
+       rel="noopener noreferrer"
+       style="background-color:#2cb34a; color:#ffffff; padding:8px 16px; border-radius:6px; text-decoration:none; font-weight:bold; font-size:13px;">
+       ▶ Ejecutar Módulo DGII / ITBIS en Línea
+    </a>
+  </div>
+</div>
+
 
                 <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
                     <button class="btn" onclick="ejecutarAuditoriaConsolidada()">⚡ EJECUTAR DICTAMEN CONSOLIDADO (MÓDULOS ACTIVOS)</button>
