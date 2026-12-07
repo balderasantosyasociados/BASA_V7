@@ -867,6 +867,10 @@ def home():
             </div>
         </div>
         """
+<a href="https://streamlit.app" target="_blank" rel="noopener noreferrer"
+   style="background:#16a34a; color:#ffffff; padding:6px 14px; border-radius:6px; text-decoration:none; font-weight:bold; margin-left:8px;">
+   🇩🇴 Abrir Suite DGII / ITBIS en Línea
+</a>
 
     return render_template_string(f"""
 <!DOCTYPE html>
