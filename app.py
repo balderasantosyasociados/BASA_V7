@@ -383,6 +383,14 @@ def upload_files():
     }
 }
 
+    "M14_DGII_ITBIS": {
+        "codigo": "M14_DGII_ITBIS",
+        "nombre": "M14 - Suite Fiscal DGII 606/607/608, Facturador e-CF PKCS#12 & Padrón RNC/NCF",
+        "precio": 6500, "incluido": False,
+        "url_externa": "https://streamlit.app",
+        "desc": "Generación y auditoría automática de Formatos DGII (606, 607, 608), validación RNC/NCF Series A/B/E, e-CF firmado y Estados NIIF."
+    },
+
 # ==============================================================================
 # BASE DE DATOS Y BÓVEDA DE TRAZABILIDAD (AUDIT TRAIL)
 # ==============================================================================
@@ -1639,6 +1647,45 @@ def healthz():
         "titular": TITULAR,
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()
     })
+
+@app.route("/api/sync_dgii", methods=["POST"])
+def api_sync_dgii():
+    try:
+        data = request.get_json(force=True) or {}
+        rnc = str(data.get("empresa_rnc", "SIN_RNC"))
+        razon = str(data.get("razon_social", "EMPRESA DGII"))
+        registros = data.get("registros", [])
+        raw_str = json.dumps(data, sort_keys=True, ensure_ascii=False)
+        hash_sha = hashlib.sha256(raw_str.encode("utf-8")).hexdigest()
+
+        conn = sqlite3.connect(DB_PATH)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS dgii_cloud_ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                empresa_rnc TEXT,
+                razon_social TEXT,
+                total_registros INTEGER,
+                payload_json TEXT,
+                sha256_hash TEXT,
+                fecha_sync TEXT
+            )
+        """)
+        conn.execute(
+            "INSERT INTO dgii_cloud_ledger (empresa_rnc, razon_social, total_registros, payload_json, sha256_hash, fecha_sync) VALUES (?, ?, ?, ?, ?, ?)",
+            (rnc, razon, len(registros), raw_str, hash_sha, datetime.datetime.utcnow().isoformat())
+        )
+        conn.commit()
+        conn.close()
+
+        logger.info(f"[M14 SYNC OK] RNC={rnc} | Registros={len(registros)} | SHA256={hash_sha[:16]}")
+        return jsonify({
+            "status": "ok",
+            "mensaje": f"Sincronizado en Bóveda Render ({len(registros)} operaciones DGII)",
+            "sha256": hash_sha
+        }), 200
+    except Exception as e:
+        logger.error(f"Error en /api/sync_dgii: {e}")
+        return jsonify({"status": "error", "detalle": str(e)}), 500
 
 
 if __name__ == '__main__':
