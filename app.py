@@ -16,7 +16,6 @@ import hashlib
 import io
 import json
 import logging
-import math
 import os
 import re
 import sqlite3
@@ -1198,21 +1197,75 @@ def render_consola_html(modo_ruta="V10"):
 
 
 # ==============================================================================
-# RUTAS DE INTERFAZ Y MONITOREO (/ , /v8 , /m8 , /healthz)
+# RUTAS DE INTERFAZ Y MONITOREO (/ , /v8 , /m8 , /healthz + FALLBACK 404)
 # ==============================================================================
-@app.route("/", methods=["GET"])
-def home():
-    if os.path.exists("index.html"):
+def _resolver_vista_consola(etiqueta="V10"):
+    if etiqueta == "V10" and os.path.exists("index.html"):
         with open("index.html", "r", encoding="utf-8") as f:
             return render_template_string(f.read())
-    return render_consola_html("V10")
+    return render_consola_html(etiqueta)
+
+
+@app.route("/", methods=["GET"])
+def home():
+    return _resolver_vista_consola("V10")
 
 
 @app.route("/v8", methods=["GET"])
 @app.route("/v8/", methods=["GET"])
 @app.route("/m8", methods=["GET"])
 def vista_v8_m8():
-    return render_consola_html("V8 / M8")
+    return _resolver_vista_consola("V8 / M8")
+
+
+@app.errorhandler(404)
+def manejar_404_produccion(error):
+    ruta = (request.path or "").lstrip("/")
+    prefijos_tecnicos = (
+        "api/",
+        "healthz",
+        "upload",
+        "activar-modulos",
+        "b4/",
+        "static/",
+        "uploads/",
+        "exports/",
+        "evidence/",
+    )
+    tiene_extension = "." in os.path.basename(ruta)
+
+    if request.method == "GET" and not tiene_extension and not ruta.startswith(prefijos_tecnicos):
+        etiqueta = "V8 / M8" if ruta.startswith(("v8", "m8")) else "V10"
+        return _resolver_vista_consola(etiqueta), 200
+
+    if ruta.startswith("api/") or ruta == "healthz":
+        return jsonify({"error": "Endpoint no encontrado", "ruta": request.path}), 404
+
+    return render_template_string(
+        """
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+            <meta charset="UTF-8">
+            <title>Ruta no encontrada - BASA Forensic Intelligence</title>
+            <style>
+                body { background: #f4f6f9; color: #111827; font-family: sans-serif; padding: 40px; }
+                .box { max-width: 640px; margin: auto; background: #ffffff; border: 1px solid #d1d5db; border-radius: 10px; padding: 28px; }
+                a { display: inline-block; margin-top: 14px; margin-right: 10px; padding: 10px 16px; background: #111827; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; }
+            </style>
+        </head>
+        <body>
+            <div class="box">
+                <h2>Recurso no encontrado (404)</h2>
+                <p>La ruta solicitada (<code>{{ ruta }}</code>) no existe en el servidor.</p>
+                <a href="/">Ir a Consola Principal (/)</a>
+                <a href="/v8">Ir a Consola /v8</a>
+            </div>
+        </body>
+        </html>
+        """,
+        ruta=request.path,
+    ), 404
 
 
 @app.route("/healthz", methods=["GET"])
@@ -1222,7 +1275,7 @@ def healthz():
             "status": "OPERATIONAL",
             "service": "BASA_V7_CORE",
             "engine": "BASA V10 USA & GLOBAL AUDIT INTELLIGENCE",
-            "rutas_activas": ["/", "/v8", "/m8", "/activar-modulos", "/upload", "/healthz"],
+            "rutas_activas": ["/", "/v8", "/v8/", "/m8", "/activar-modulos", "/upload", "/healthz"],
             "modulos_activos": len(MODULOS_ENTERPRISE),
             "jurisdicciones": list(JURISDICCIONES.keys()),
             "bhd_cuenta": BHD_CUENTA,
